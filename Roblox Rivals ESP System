@@ -1,0 +1,215 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+ 
+local LocalPlayer = Players.LocalPlayer
+ 
+-------------------------------------------------
+-- SETTINGS
+-------------------------------------------------
+ 
+local MAX_DISTANCE = 800
+local LINE_THICKNESS = 2
+local TEXT_SIZE = 13
+local UPDATE_RATE = 1/60
+ 
+-------------------------------------------------
+-- ESP STORAGE
+-------------------------------------------------
+ 
+local ESPObjects = {}
+ 
+-------------------------------------------------
+-- CREATE DRAWING OBJECTS
+-------------------------------------------------
+ 
+local function CreateESP(player)
+    if player == LocalPlayer then
+        return
+    end
+ 
+    local line = Drawing.new("Line")
+    line.Visible = false
+    line.Thickness = LINE_THICKNESS
+    line.Transparency = 1
+ 
+    local nameText = Drawing.new("Text")
+    nameText.Visible = false
+    nameText.Center = true
+    nameText.Outline = true
+    nameText.Size = TEXT_SIZE
+ 
+    local healthText = Drawing.new("Text")
+    healthText.Visible = false
+    healthText.Center = true
+    healthText.Outline = true
+    healthText.Size = TEXT_SIZE
+ 
+    local healthBarOutline = Drawing.new("Square")
+    healthBarOutline.Visible = false
+    healthBarOutline.Filled = false
+    healthBarOutline.Thickness = 1
+ 
+    local healthBar = Drawing.new("Square")
+    healthBar.Visible = false
+    healthBar.Filled = true
+ 
+    ESPObjects[player] = {
+        Line = line,
+        Name = nameText,
+        Health = healthText,
+        HealthOutline = healthBarOutline,
+        HealthBar = healthBar
+    }
+end
+ 
+-------------------------------------------------
+-- REMOVE ESP
+-------------------------------------------------
+ 
+local function RemoveESP(player)
+    local esp = ESPObjects[player]
+ 
+    if esp then
+        for _, obj in pairs(esp) do
+            obj:Remove()
+        end
+ 
+        ESPObjects[player] = nil
+    end
+end
+ 
+-------------------------------------------------
+-- PLAYER ADDED
+-------------------------------------------------
+ 
+for _, player in pairs(Players:GetPlayers()) do
+    CreateESP(player)
+end
+ 
+Players.PlayerAdded:Connect(CreateESP)
+Players.PlayerRemoving:Connect(RemoveESP)
+ 
+-------------------------------------------------
+-- MAIN LOOP
+-------------------------------------------------
+ 
+RunService.RenderStepped:Connect(function()
+    for player, esp in pairs(ESPObjects) do
+ 
+        local character = player.Character
+        local localCharacter = LocalPlayer.Character
+ 
+        if not character or not localCharacter then
+            continue
+        end
+ 
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        local root = character:FindFirstChild("HumanoidRootPart")
+ 
+        local localRoot = localCharacter:FindFirstChild("HumanoidRootPart")
+ 
+        if not humanoid or not root or not localRoot then
+            continue
+        end
+ 
+        if humanoid.Health <= 0 then
+            esp.Line.Visible = false
+            esp.Name.Visible = false
+            esp.Health.Visible = false
+            esp.HealthOutline.Visible = false
+            esp.HealthBar.Visible = false
+            continue
+        end
+ 
+        local distance = (localRoot.Position - root.Position).Magnitude
+ 
+        if distance > MAX_DISTANCE then
+            esp.Line.Visible = false
+            esp.Name.Visible = false
+            esp.Health.Visible = false
+            esp.HealthOutline.Visible = false
+            esp.HealthBar.Visible = false
+            continue
+        end
+ 
+        local screenPos, onScreen = Camera:WorldToViewportPoint(root.Position)
+ 
+        if not onScreen then
+            esp.Line.Visible = false
+            esp.Name.Visible = false
+            esp.Health.Visible = false
+            esp.HealthOutline.Visible = false
+            esp.HealthBar.Visible = false
+            continue
+        end
+ 
+        -------------------------------------------------
+        -- COLORS
+        -------------------------------------------------
+ 
+        local healthPercent = humanoid.Health / humanoid.MaxHealth
+ 
+        local healthColor = Color3.fromRGB(
+            255 * (1 - healthPercent),
+            255 * healthPercent,
+            0
+        )
+ 
+        -------------------------------------------------
+        -- LINE
+        -------------------------------------------------
+ 
+        esp.Line.Visible = true
+        esp.Line.Color = Color3.fromRGB(255,255,255)
+ 
+        esp.Line.From = Vector2.new(
+            Camera.ViewportSize.X / 2,
+            Camera.ViewportSize.Y
+        )
+ 
+        esp.Line.To = Vector2.new(screenPos.X, screenPos.Y)
+ 
+        -------------------------------------------------
+        -- USERNAME
+        -------------------------------------------------
+ 
+        esp.Name.Visible = true
+        esp.Name.Color = Color3.fromRGB(255,255,255)
+        esp.Name.Text = player.Name
+        esp.Name.Position = Vector2.new(screenPos.X, screenPos.Y - 35)
+ 
+        -------------------------------------------------
+        -- HEALTH TEXT
+        -------------------------------------------------
+ 
+        esp.Health.Visible = true
+        esp.Health.Color = healthColor
+        esp.Health.Text = math.floor(humanoid.Health) .. " HP"
+        esp.Health.Position = Vector2.new(screenPos.X, screenPos.Y - 20)
+ 
+        -------------------------------------------------
+        -- HEALTH BAR
+        -------------------------------------------------
+ 
+        local barWidth = 40
+        local barHeight = 5
+ 
+        esp.HealthOutline.Visible = true
+        esp.HealthOutline.Size = Vector2.new(barWidth, barHeight)
+        esp.HealthOutline.Position = Vector2.new(
+            screenPos.X - (barWidth / 2),
+            screenPos.Y - 10
+        )
+        esp.HealthOutline.Color = Color3.fromRGB(0,0,0)
+ 
+        esp.HealthBar.Visible = true
+        esp.HealthBar.Size = Vector2.new(barWidth * healthPercent, barHeight)
+        esp.HealthBar.Position = Vector2.new(
+            screenPos.X - (barWidth / 2),
+            screenPos.Y - 10
+        )
+        esp.HealthBar.Color = healthColor
+    end
+end)
+ 
